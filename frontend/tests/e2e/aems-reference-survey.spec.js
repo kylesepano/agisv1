@@ -101,7 +101,14 @@ test("section actions submit and approve drafts while Go to handles navigation",
   await page.goto("/audit-engagement-management/preliminary-survey?engagementId=9001&section=meeting");
   await page.getByLabel("Venue / Online Link").fill("Reviewed venue");
   await page.getByRole("button", { name: "Save Draft", exact: true }).click();
+  await expect(page.getByText(/Saved by Assigned Auditor/).first()).not.toBeVisible();
+  await expect(page.getByText(/Last saved by Assigned Auditor/)).toHaveCount(0);
+  await page.getByRole("button", { name: "View Records", exact: true }).click();
   await expect(page.getByText(/Saved by Assigned Auditor/).first()).toBeVisible();
+  await expect(page.getByLabel("Section review status")).toContainText("Last saved by Assigned Auditor");
+  await page.getByRole("button", { name: "Hide Records", exact: true }).click();
+  await expect(page.locator(".survey-saved-by:visible")).toHaveCount(0);
+  await page.getByRole("button", { name: "View Records", exact: true }).click();
   await page.getByLabel("More Actions", { exact: true }).click();
   await expect(page.getByRole("button", { name: "1.2 Understanding of the Auditee", exact: true })).not.toBeVisible();
   await page.getByRole("button", { name: "Submit for Review", exact: true }).click();
@@ -109,6 +116,7 @@ test("section actions submit and approve drafts while Go to handles navigation",
   await expect(page.getByLabel("Venue / Online Link")).toBeDisabled();
   actor = "leader";
   await page.reload();
+  await page.getByRole("button", { name: "View Records", exact: true }).click();
   await page.getByLabel("More Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Return for Revision", exact: true }).click();
   const returnModal = page.getByRole("dialog", { name: "Return for Revision", exact: true });
@@ -146,6 +154,7 @@ test("section actions submit and approve drafts while Go to handles navigation",
   await expect(page.getByLabel("Section review status")).toContainText("Pending Review");
   actor = "leader";
   await page.reload();
+  await page.getByRole("button", { name: "View Records", exact: true }).click();
   await page.getByLabel("More Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Approve Draft", exact: true }).click();
   await expect(page.getByLabel("Section review status")).toContainText("Approved by Team Leader");
@@ -167,6 +176,7 @@ test("section actions submit and approve drafts while Go to handles navigation",
   await expect(page.getByRole("button", { name: "Approve Draft", exact: true })).toHaveCount(0);
   actor = "head";
   await page.reload();
+  await page.getByRole("button", { name: "View Records", exact: true }).click();
   await page.getByLabel("More Actions", { exact: true }).click();
   await page.getByRole("button", { name: "Approve Draft", exact: true }).click();
   await expect(page.getByLabel("Section review status")).toContainText("Approved by CIAS Head");

@@ -51,6 +51,7 @@ export default function AemsPreliminarySurveyPage() {
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
   const [editor, setEditor] = useState(null);
+  const [showRecords, setShowRecords] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnComment, setReturnComment] = useState("");
   const [returnError, setReturnError] = useState("");
@@ -214,7 +215,7 @@ export default function AemsPreliminarySurveyPage() {
 
   const completionValues = section === "meeting" ? [...meetingFields.map(([key]) => key === "ciasParticipants" && Array.isArray(current.ciasParticipantIds) ? (current.ciasParticipantIds.length ? true : null) : current[key]), current.noticeDocumentVersionId] : section === "auditee" ? [current.mandate, current.mission, current.vision, current.objectives, current.strategicGoals, current.annualBudget, current.programs?.length] : (current.assessments ?? []).filter((item) => item.preliminaryView && item.basisSource);
   const completed = completionValues.filter((value) => value != null && String(value).trim() !== "").length;
-  return <main className="survey-page">
+  return <main className="survey-page" data-records-visible={showRecords}>
     <nav aria-label="Breadcrumb" className="survey-breadcrumb"><Link to="/dashboard">Home</Link><span>›</span><Link to="/audit-engagement-management">Audit Engagements</Link><span>›</span><Link to={`/audit-engagement-management/${engagementId}`}>Audit Engagement Details</Link><span>›</span><Link to={planningUrl}>Planning</Link><span>›</span><Link to={planningUrl}>Preliminary Survey</Link><span>›</span><span aria-current="page">{definition[2]}</span></nav>
     <section className="survey-window">
       <header className="survey-window-bar"><span>{engagement.engagementCode} - Planning - Preliminary Survey - <strong>{definition[2]}</strong></span><Link to={planningUrl} aria-label="Close Preliminary Survey"><X size={20} /></Link></header>
@@ -224,12 +225,15 @@ export default function AemsPreliminarySurveyPage() {
         <div className="survey-review-status" aria-label="Section review status">
           <strong className={`survey-review-badge survey-review-${review.status ?? "DRAFT"}`}>{({ DRAFT: "Draft", PENDING_REVIEW: "Pending Review", APPROVED: "Approved", RETURNED_FOR_REVISION: "Returned for Revision" })[review.status ?? "DRAFT"]}</strong>
           {dirty && <span>Unsaved changes</span>}
-          {review.lastSavedBy && <span>Last saved by {review.lastSavedBy.name} · {savedAt(review.lastSavedAt)}</span>}
-          {review.submittedBy && <span>Submitted by {review.submittedBy.name} · {savedAt(review.submittedAt)}</span>}
+          {showRecords && review.lastSavedBy && <span>Last saved by {review.lastSavedBy.name} · {savedAt(review.lastSavedAt)}</span>}
+          {showRecords && review.submittedBy && <span>Submitted by {review.submittedBy.name} · {savedAt(review.submittedAt)}</span>}
           {review.status === "PENDING_REVIEW" && review.reviewTarget === "CIAS_HEAD" && <span>Awaiting CIAS head review</span>}
-          {review.approvedBy && <span>Approved by {review.approvedBy.name} · {savedAt(review.approvedAt)}</span>}
+          {showRecords && review.approvedBy && <span>Approved by {review.approvedBy.name} · {savedAt(review.approvedAt)}</span>}
           {capabilities.autoApprove && <span>Your saves are automatically approved as CIAS head.</span>}
-          {review.returnComment && <p>Returned by {review.returnedBy?.name}: {review.returnComment}</p>}
+          <button className="survey-button survey-records-toggle" type="button" aria-pressed={showRecords} onClick={() => setShowRecords((visible) => !visible)}>
+            {showRecords ? "Hide Records" : "View Records"}
+          </button>
+          {review.returnComment && <p>{showRecords ? `Returned by ${review.returnedBy?.name ?? "Reviewer"}` : "Revision instructions"}: {review.returnComment}</p>}
         </div>
         {error && <p role="alert" className="survey-error">{error}</p>}{notice && <p role="status" className="survey-notice">{notice}</p>}
         {section === "meeting" && <div className="survey-meeting-form">
