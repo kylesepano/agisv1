@@ -20,12 +20,34 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("reference planning menu reaches the four survey sections and saves meeting data", async ({ page }, info) => {
+  const viewport = page.viewportSize();
+  if (info.project.name === "survey-mobile") {
+    await page.setViewportSize({ width: 320, height: viewport.height });
+  }
   await page.goto("/audit-engagement-management/9001?tab=planning");
   await expect(page.getByText("Audit Engagement Planning", { exact: true })).toBeVisible();
+  const actions = page.getByRole("group", { name: "Engagement actions" }).getByRole("button");
+  await expect(actions).toHaveCount(3);
+  expect(await actions.evaluateAll((buttons) => buttons.every((button) => {
+    const bounds = button.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth
+      && button.scrollWidth <= button.clientWidth && button.scrollHeight <= button.clientHeight;
+  }))).toBe(true);
   await page.screenshot({ path: `test-results/reference-planning-empty-${info.project.name}.png`, fullPage: true });
   await page.getByRole("button", { name: "1 Preliminary Survey", exact: true }).click();
-  await expect(page.getByRole("link", { name: "1.1 Preliminary Meeting", exact: true })).toBeVisible();
+  for (const [, number, title] of surveySections) {
+    const link = page.getByRole("link", { name: `${number} ${title}`, exact: true });
+    await expect(link).toBeVisible();
+    expect(await link.evaluate((element) => {
+      const title = element.lastElementChild;
+      return element.getBoundingClientRect().right <= document.documentElement.clientWidth
+        && title.scrollWidth <= title.clientWidth;
+    })).toBe(true);
+  }
   await page.screenshot({ path: `test-results/reference-planning-${info.project.name}.png`, fullPage: true });
+  if (info.project.name === "survey-mobile") {
+    await page.setViewportSize(viewport);
+  }
   await page.getByRole("link", { name: "1.1 Preliminary Meeting", exact: true }).click();
   await page.getByLabel("Venue / Online Link").fill("CIAS Conference Room");
   const participants = page.getByRole("group", { name: "CIAS Participants", exact: true });

@@ -14,7 +14,7 @@ the platform dashboards and must never be committed.
 
 AGIS uses Laravel Sanctum's cookie-based SPA authentication. For reliable
 production authentication, give Vercel and Render sibling HTTPS custom domains
-under one registrable domain, for example:
+under one registrable domain, for example:p
 
 ```text
 https://app.example.gov     Vercel
