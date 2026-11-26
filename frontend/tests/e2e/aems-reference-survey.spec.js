@@ -249,6 +249,26 @@ test("all reference accordions and row editors render without page overflow", as
   await page.getByRole("button", { name: "Update to Table", exact: true }).click();
   await expect(page.getByRole("cell", { name: "Review purchase request", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("cell", { name: "Review purchase request", exact: true })).toBeVisible();
+  const savedItem = page.getByRole("cell", { name: "Review purchase request", exact: true });
+  await expect(savedItem).toBeVisible();
+
+  const confirmRemoval = page.getByRole("dialog", { name: "Remove item from draft?" });
+  await page.getByLabel("Actions for row 1", { exact: true }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(confirmRemoval).toContainText("Review purchase request");
+  await confirmRemoval.getByRole("button", { name: "Cancel" }).click();
+  await expect(savedItem).toBeVisible();
+
+  await page.getByLabel("Actions for row 1", { exact: true }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await confirmRemoval.getByRole("button", { name: "Remove item" }).click();
+  await expect(confirmRemoval).toBeHidden();
+  await expect(savedItem).toHaveCount(0);
+  await expect(page.getByText("Unsaved changes", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save Draft", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Draft saved successfully.");
+  await page.reload();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(savedItem).toHaveCount(0);
   expect(errors).toEqual([]);
 });

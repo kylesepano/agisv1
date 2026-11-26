@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { useAuth } from "../../auth/auth-context";
 import { hasPermission } from "../../config/navigation";
 import { aemsEngagementApi, aemsPlanningPackageApi, documentApi } from "../../services/api";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import SearchableSelect from "../../components/ui/SearchableSelect";
 import Modal from "../../components/ui/Modal";
 import { icsPanels, meetingFields, ppspPanels, principles, profileFields, surveySections, tables } from "../../components/aems/surveyDefinition";
@@ -51,6 +52,7 @@ export default function AemsPreliminarySurveyPage() {
   const [notice, setNotice] = useState("");
   const [dirty, setDirty] = useState(false);
   const [editor, setEditor] = useState(null);
+  const [pendingRemoval, setPendingRemoval] = useState(null);
   const [showRecords, setShowRecords] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnComment, setReturnComment] = useState("");
@@ -110,6 +112,9 @@ export default function AemsPreliminarySurveyPage() {
   }, [dirty]);
 
   const current = survey[section] ?? {};
+  const rowToRemove = pendingRemoval && current[pendingRemoval.key]?.[pendingRemoval.index] === pendingRemoval.row
+    ? pendingRemoval
+    : null;
   const review = workspace?.sectionReviews?.[section] ?? {};
   const capabilities = workspace?.sectionCapabilities?.[section] ?? {};
   const editable = (capabilities.canEdit ?? workspace?.canEdit) && hasPermission(user, workspace?.lockVersion ? "aems.planning-package.update" : "aems.planning-package.create");
@@ -121,6 +126,7 @@ export default function AemsPreliminarySurveyPage() {
   function changeView(nextSection, nextPanel = "") {
     if (nextSection !== section && dirty && !window.confirm("Leave this section without saving the draft?")) return;
     if (nextSection !== section) { setSurvey(workspace.survey ?? {}); setDirty(false); }
+    setPendingRemoval(null);
     setParams({ engagementId, section: nextSection, ...(nextPanel ? { panel: nextPanel } : {}) }); setEditor(null); setNotice("");
   }
   async function save(data = current) {
@@ -181,6 +187,13 @@ export default function AemsPreliminarySurveyPage() {
   function attachment(title, key) { return <div><Upload title={title} fileId={current[key]} attachments={workspace?.attachments ?? []} disabled={!editable || saving} onUpload={(file) => upload(key, file)} onDownload={download} /><SavedStamp stamp={stampFor(key)} /></div>; }
   function fields(items, values = current, update = setField, disabled = !editable || saving) { return items.map((field) => <Field key={field[0]} field={field} value={values[field[0]]} stamp={stampFor(values === current ? field[0] : editor?.index != null ? `${editor.key}.${editor.stampIndex ?? editor.index}.${field[0]}` : "__new")} disabled={disabled} onChange={(value) => update(field[0], value)} />); }
 
+  function confirmRemoval() {
+    if (!rowToRemove || !editable || saving) return;
+    const { key, index } = rowToRemove;
+    setField(key, current[key].filter((_, rowIndex) => rowIndex !== index));
+    setPendingRemoval(null);
+  }
+
   function renderTable(key, rows = current[key] ?? [], firstNumber = 1) {
     const config = tables[key];
     function openEditor(event, index, row, view) {
@@ -190,7 +203,36 @@ export default function AemsPreliminarySurveyPage() {
     return <div className="survey-table-section">{config.add && <div className="survey-table-toolbar"><button type="button" className="survey-button" disabled={!editable || saving} onClick={() => setEditor({ key, index: null, row: {}, view: false })}>+ {config.add}</button></div>}<div className="survey-table-scroll"><table><thead><tr>{key !== "programs" && <th>No.</th>}{config.fields.map(([name, title]) => <th key={name}>{title}</th>)}<th><span className="sr-only">Actions</span></th></tr></thead><tbody>{Array.from({ length: Math.max(rows.length, key === "assessments" ? rows.length : 4) }, (_, index) => {
       const row = rows[index];
       const storedIndex = key === "assessments" ? (current.assessments ?? []).findIndex((item) => item.principleId === row?.principleId) : index;
-      return <tr key={row?.principleId ?? index}>{key !== "programs" && <td>{firstNumber + index}</td>}{config.fields.map(([name]) => <td key={name}>{row?.[name] ?? ""}{row && <SavedStamp stamp={stampFor(`${key}.${storedIndex}.${name}`)} />}</td>)}<td>{row && <details className="survey-row-menu"><summary aria-label={`Actions for row ${index + firstNumber}`}><MoreHorizontal size={22} /></summary><div><button type="button" onClick={(event) => openEditor(event, index, row, true)}>View</button><button type="button" disabled={!editable || saving} onClick={(event) => openEditor(event, index, row, false)}>Edit</button>{key !== "assessments" && <button type="button" disabled={!editable || saving} onClick={() => { if (window.confirm("Remove this item from the draft?")) { const next = rows.filter((_, at) => at !== index); setField(key, next); } }}>Remove</button>}</div></details>}</td></tr>;
+      return (
+        <tr key={row?.principleId ?? index}>
+          {key !== "programs" && <td>{firstNumber + index}</td>}
+          {config.fields.map(([name]) => (
+            <td key={name}>
+              {row?.[name] ?? ""}
+              {row && <SavedStamp stamp={stampFor(`${key}.${storedIndex}.${name}`)} />}
+            </td>
+          ))}
+          <td>
+            {row && (
+              <details className="survey-row-menu">
+                <summary aria-label={`Actions for row ${index + firstNumber}`}><MoreHorizontal size={22} /></summary>
+                <div>
+                  <button type="button" onClick={(event) => openEditor(event, index, row, true)}>View</button>
+                  <button type="button" disabled={!editable || saving} onClick={(event) => openEditor(event, index, row, false)}>Edit</button>
+                  {key !== "assessments" && (
+                    <button type="button" disabled={!editable || saving} onClick={(event) => {
+                      event.currentTarget.closest("details").open = false;
+                      setPendingRemoval({ key, index, row });
+                    }}>
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </details>
+            )}
+          </td>
+        </tr>
+      );
     })}</tbody></table></div></div>;
   }
   function assessmentRows(start, end) {
@@ -269,6 +311,21 @@ export default function AemsPreliminarySurveyPage() {
         </footer>
       </div>
     </section>
+    {rowToRemove && (
+      <ConfirmDialog
+        open={editable && !saving}
+        title="Remove item from draft?"
+        description="Select Save Draft to keep the removal."
+        confirmLabel="Remove item"
+        tone="danger"
+        onCancel={() => setPendingRemoval(null)}
+        onConfirm={confirmRemoval}
+      >
+        <p className="mt-2 line-clamp-3 wrap-anywhere font-semibold text-slate-700">
+          {rowToRemove.row[tables[rowToRemove.key].fields[0][0]] || `${tables[rowToRemove.key].title}, row ${rowToRemove.index + 1}`}
+        </p>
+      </ConfirmDialog>
+    )}
     <Modal
       open={returnOpen}
       title="Return for Revision"
